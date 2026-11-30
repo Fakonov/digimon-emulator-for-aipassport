@@ -35,7 +35,7 @@
 #include "digimon_segmap.h"
 #include "digimon_icons.h"
 #include "dg_theme.h"
-#include "dg_backdrop.h"
+#include "dg_backdrops.h"     /* twelve RETAIL backdrops; slot 0 == old dg_backdrop.h */
 #include "dg_brick.h"
 #include "dg_glass_paint.h"
 #include "dg_rom_store.h"
@@ -282,6 +282,11 @@ static uint8_t s_shell = SHELL_DEFAULT;
 #define STYLE_CLASSIC 0
 #define STYLE_RETAIL  1
 static uint8_t s_style;
+
+/* RETAIL backdrop slot (round 130).  Twelve pictures live in dg_backdrops.h;
+ * the slot only means anything under STYLE_RETAIL -- CLASSIC fills the glass
+ * with a flat tone and never reads the picture.  Persisted as NVS "bg". */
+static uint8_t s_bg;
 
 #define PAPER_COLOR   SHELLS[s_shell].body
 #define BEZEL_COLOR   SHELLS[s_shell].rim
@@ -942,7 +947,7 @@ static int render_lcd(void)
         .base = tone[0], .gap = tone[1],
         /* ~6 % deeper than the table's lit tone: "slightly darker dots" */
         .lit = dim565(tone[2], 15, 16),
-        .backdrop = dg_backdrop, .pal = dg_backdrop_pal,
+        .backdrop = dg_bg_idx[s_bg], .pal = dg_bg_pal[s_bg],
     };
     /* The shadow matrix is only meaningful once a full pass has run: with
      * s_pic_valid low the canvas holds something else (another ROM, a style
@@ -1048,7 +1053,7 @@ static void blit_slot(const lv_image_dsc_t *img, int x, int y, int filled)
                  * legible on any backdrop. */
                 if (sv == DG_GLASS_KEY565) {
                     int bi = dy * s_view_w + dx;
-                    dst[c] = dg_backdrop_pal[dg_backdrop[bi]];
+                    dst[c] = dg_bg_pal[s_bg][dg_bg_idx[s_bg][bi]];
                     continue;
                 }
                 if (!filled) { dst[c] = DG_ICON_INK565; continue; }
@@ -1260,6 +1265,7 @@ static void save_ui_settings(void)
         nvs_set_u16(h, "auto", s_auto_sec);
         nvs_set_u8(h, "shell", s_shell);
         nvs_set_u8(h, "sty", s_style);
+        nvs_set_u8(h, "bg", s_bg);
         nvs_commit(h);
         nvs_close(h);
     }
@@ -1276,6 +1282,7 @@ static void load_ui_settings(void)
     if (nvs_get_u16(h, "auto", &v16) == ESP_OK) s_auto_sec = v16;
     if (nvs_get_u8(h, "shell", &v8) == ESP_OK && v8 < SHELL_COUNT) s_shell = v8;
     if (nvs_get_u8(h, "sty", &v8) == ESP_OK && v8 <= STYLE_RETAIL) s_style = v8;
+    if (nvs_get_u8(h, "bg", &v8) == ESP_OK && v8 < DG_BG_COUNT) s_bg = v8;
     nvs_close(h);
 }
 
@@ -2029,6 +2036,32 @@ static void console_poll(void)
                 con_printf("STYLE %d %s\n", (int)s_style,
                            s_style == STYLE_RETAIL ? "retail" : "classic");
                 fflush(stdout);
+            } else if (strncmp(line, "BG", 2) == 0 && (line[2] == 0 || line[2] == ' ')) {
+                /* RETAIL backdrop slot: `BG` reports, `BG n` selects 0..11.
+                 * The setting is kept even under CLASSIC (where nothing reads
+                 * it) so a script can do `STYLE 1` and `BG n` in either order. */
+                const char *a = line + 2;
+                while (*a == ' ') a++;
+                if (*a) {
+                    int n = atoi(a);
+                    if (n < 0 || n >= DG_BG_COUNT) {
+                        con_printf("BGBAD %d (0..%d)\n", n, DG_BG_COUNT - 1);
+                    } else {
+                        s_bg = (uint8_t)n;
+                        s_pic_valid = false;
+                        s_icon_stale = true;
+                        save_ui_settings();
+                        /* also logged: the simulator reads UART0, where only
+                         * ESP_LOG lines land (con_printf goes to USB-JTAG), so
+                         * the harness asserts on this line */
+                        ESP_LOGI(TAG, "backdrop %d %s", n, dg_bg_name[n]);
+                        con_printf("BG %d %s\n", n, dg_bg_name[n]);
+                    }
+                } else {
+                    con_printf("BG %d %s style=%s\n", (int)s_bg, dg_bg_name[s_bg],
+                               s_style == STYLE_RETAIL ? "retail" : "classic");
+                }
+                fflush(stdout);
             } else if (strncmp(line, "SHELLSET ", 9) == 0) {
                 /* Pick a colourway by index or by name.  The menu can only walk
                  * the list with B, which is painful when checking one palette. */
@@ -2230,7 +2263,7 @@ static const char *sub_title_text(int kind)
 static void menu_sub_refresh(void)
 {
     char buf[32];
-    s_sub_count = (s_sub_kind == SUB_POWER) ? 3 : 2;
+    s_sub_count = (s_sub_kind == SUB_TIME) ? 2 : 3;   /* APPEAR gained BACKDROP */
     lv_label_set_text(s_sub_title, sub_title_text(s_sub_kind));
 
     for (int i = 0; i < SUB_ROWS; i++) {
@@ -2264,6 +2297,15 @@ static void menu_sub_refresh(void)
         lv_label_set_text(s_sub_val[0], s_style == STYLE_RETAIL ? "C RETAIL" : "A CLASSIC");
         lv_label_set_text(s_sub_name[1], "SHELL");
         lv_label_set_text(s_sub_val[1], SHELLS[s_shell].name);
+        lv_label_set_text(s_sub_name[2], "BACKDROP");
+        if (s_style == STYLE_RETAIL) {
+            lv_label_set_text(s_sub_val[2], dg_bg_name[s_bg]);
+        } else {
+            /* CLASSIC paints a flat tone: the picture has no effect there, so
+             * the row says so instead of pretending to be a setting */
+            lv_label_set_text(s_sub_val[2], "RETAIL ONLY");
+            lv_obj_set_style_text_color(s_sub_val[2], lv_color_hex(0x8C8676), 0);
+        }
     } else {
         lv_label_set_text(s_sub_name[0], "BRIGHT");
         snprintf(buf, sizeof buf, "%u%%", (unsigned)s_bright);
@@ -2376,9 +2418,16 @@ static void menu_sub_act(void)
             s_pic_valid = false;
             s_icon_stale = true;
             shell_changed = true;
-        } else {
+        } else if (s_sub_sel == 1) {
             s_shell = (uint8_t)((s_shell + 1) % SHELL_COUNT);
             shell_changed = true;
+        } else if (s_style == STYLE_RETAIL) {
+            /* BACKDROP: only meaningful in RETAIL.  A full repaint is required
+             * because every unlit cell and both icon bands read the picture. */
+            s_bg = (uint8_t)((s_bg + 1) % DG_BG_COUNT);
+            s_pic_valid = false;
+            s_icon_stale = true;
+            ESP_LOGI(TAG, "backdrop %d %s", (int)s_bg, dg_bg_name[s_bg]);
         }
     } else if (s_sub_sel == 0) {
         s_bright = next_u8(BRIGHT_STEPS, (int)sizeof BRIGHT_STEPS, s_bright);

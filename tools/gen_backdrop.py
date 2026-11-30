@@ -1,6 +1,13 @@
 # -*- coding: utf-8 -*-
 """Regenerate dg_backdrop.h with a pale grey-green film mixed in.
 
+!! OBSOLETE (2026-11-29): this script still writes the pre-R2 RGB565 array
+!! (70,272 B).  The header in the tree is I8 (35,136 B indices + 512 B palette,
+!! see docs/AUDIT-R2.md §4.2), so running this one reverts the format and the
+!! firmware then reads RGB565 words as palette indices -> grey/blocky glass.
+!! Use tools/gen_backdrop_i8.py instead (same pipeline, dry-run by default, and
+!! it reproduces the checked-in image pixel-for-pixel).
+
 The device asks for a "under the glass" look: the raw sea scene reads as a photo
 pasted behind the panel.  Blending 22 % of a pale grey-green over it — the same
 family as the classic olive glass — calms the colours without touching the black

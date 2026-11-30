@@ -44,6 +44,8 @@ TOOLS = ['check_save_blob.mjs', 'check_evo_tables.mjs', 'core_body.c', 'cut_evo_
          'dg_sim_menu3.mjs', 'dg_sim_menu4.mjs', 'dg_sim_menu5.mjs', 'dg_sim_rom.mjs',
          'dg_sim_rom_multi.mjs', 'dg_sim_skip.mjs', 'dg_sim_state.mjs', 'dg_sim_test.mjs',
          'dg_sim_wake.mjs', 'dg_snd_probe.py', 'disasm_v1.py', 'gen_backdrop.py',
+         'gen_backdrop_i8.py', 'gen_backdrops.py', 'preview_backdrop_on_glass.py',
+         'preview_retail_blank.py',
          'gen_brick_tile.py', 'gen_digimon_icons.py', 'gen_evo_rules.py',
          'gen_icons_landscape.py', 'gen_op_tbl.py', 'gen_studio_tables.py',
          'gen_theme_header.py', 'icon_preview.py', 'icon_solid.py', 'icon_states.py',

@@ -24,7 +24,9 @@
 - **存档**：每槽一份 NVS 存档（magic + ROM CRC + 状态 CRC），**60 秒**滚动保存，可导出成 `.hex` 备份
 - **双主题**：机身与玻璃两套观感，菜单里切
   - `A CLASSIC`：实色塑料壳 + 橄榄绿点阵（初版样式）
-  - `C RETAIL`：手绘石墙砖纹机身 + 全分辨率海景背景 + 黑色点阵与图标
+  - `C RETAIL`：手绘石墙砖纹机身 + 全分辨率背景 + 黑色点阵与图标
+    —— **玻璃背景 12 张可选**（`APPEAR` → `BACKDROP`）：原来的海景 + 11 张参考图，
+    每张都盖了一层淡灰绿薄膜与外壳色调统一；这张选择只在 C 款下有效，A 款玻璃是纯色
   - 外壳色 8 种（BROWN / GREY / RED / GREEN / BLUE / YELLOW / WHITE / DARKGREY），存 NVS
 - **设置菜单收成 5 行**：`TIME` / `ROM` / `BATTLE` / `APPEAR` / `POWER`，后三组各带二级面板
 - **时钟页长按 A = 原机 A+C**：进入调时间（原机要同时按 A、C，而本机三键共用一个 ADC 脚，
@@ -105,7 +107,7 @@ python tools/mk_full_bin.py --out full-with-roms.bin \
 | `TIME` | `SKIP TIME`（OFF/5M/30M/1H/2H/12H/24H）、`PLAY TIME`（可清零） |
 | `ROM` | 8 个槽位表，`B` 启动 |
 | `BATTLE` | 8 张离线对战的卡片 |
-| `APPEAR` | `STYLE`（A / C）、`SHELL`（8 色） |
+| `APPEAR` | `STYLE`（A / C）、`SHELL`（8 色）、`BACKDROP`（12 张，仅 C 款可用） |
 | `POWER` | `BRIGHT`（20–100 %）、`VOLUME`、`AUTO OFF` |
 
 **时钟界面长按 A 1.2 秒**会合成原机的 A+C，进入调时间（ROM 的 `sub` 一变就松手；
@@ -130,7 +132,7 @@ tools/                       PC 工具与生成器
   gen_brick_tile.py          样式 C 石墙 tile 生成器
   gen_backdrop.py            样式 C 背景生成器
   strip_studio_images.py     把带图版控制台压成公开版（去扫描件配图）
-  dg_sim.mjs                 固件仿真截图/回归（boot/menu/groups/clock/ac20/rom/retail）
+  dg_sim.mjs                 固件仿真截图/回归（boot/menu/groups/clock/ac20/rom/retail/bg）
 src/                         主机侧开发与回归工具
   test_core.c                黄金轨迹回归（50 万步逐位比对）
   card_test.c                离线卡片应答的主机测试

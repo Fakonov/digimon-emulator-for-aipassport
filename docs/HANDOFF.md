@@ -87,7 +87,8 @@
 > "Enhanced 20th" 原型、`pet_*.h`）一起带进公开树 —— 重铺后先 `git status` 确认提交范围。
 > ⚠️ **手工复制文档进公开树必须脱敏**：`Copy-Item` 会绕过 `build_public_tree.py` 的 DESENSITIZE。
 > 曾因此把 16 处 `<home>` 推上 `main`（`7446312`/`3790644`，历史里仍保留），
-> 复制后 `grep DuWeisi` 必须为 0 再 commit；`git add -A` 也会把根目录杂物一起带上。
+> 复制后 `grep <用户名>` 必须为 0 再 commit（`LICENSE` 的版权行是唯一允许的命中）；
+> `git add -A` 也会把根目录杂物一起带上。
 > 已知：`DigimonV1ES`（`0xBD56E590`）仍无规则表，会显示「暂无规则表（显示 V1）」。
 > **round 94/95/96 改动**（2026-11-08，已刷 COM5）：SKIP 加 12H/24H（**round 127 已删 24H、改补 4H/6H/8H**）、背光默认 70 %、存档 60 s→5 min（**round 104 已按用户要求改回 60 s**）、
 > 石墙 tile 192→128（密度按实机反馈三次调，定稿 `ROWS=3` / 每行一条缝 / 线宽 5 px；
@@ -144,11 +145,32 @@
 
 ---
 
-## 现在在哪儿（2026-11-19 22:2x，round 128，2.1.5 已刷 COM5，复测 ratio 1.00000）
+## 现在在哪儿（2026-11-30 21:2x，round 130，2.1.6 **已整片擦除后刷入 COM5**，带 V1–V4 四个 ROM）
 
-> **当前产物：`2.1.5`，固件 `0xB8100` = 753,920 B，SHA256 `F946EA97…`；已刷 COM5（app-only，存档/ROM 保留），真机复测 `ratio 1.00000`。**
-> 交付文件名 **`digimon-passport2.1.5.bin`**（`build/` 与 `dist/` 各一份，由 `tools/pack_app.py` 生成）。
-> **git 停在 `673035f`（round 128 代码提交：2.1.5 帧预算 + 六个漂移探针 + `serial_state.py`）；未 push、未打 tag、未发布。**
+> **设备现状**：`erase_flash`（4.6 s）→ 刷整片 `0x0` 3,211,264 B（`Hash of data verified`）；
+> app 读回校验 **version `2.1.6`**、`0x117FF0`。ROM 槽 0–3 = **V1 `08ffac1b` / V2 `19a9e54e` / V3 `3000cf30` / V4 `27df4fd6`**（`ROMCUR 0 V1`），
+> 槽 4–7 空。收尾设置 `STYLE 1 retail` + `BG 0 SEA`（NVS 已写入）。
+> 真机实测：50 fps（`alive frame` 250→1000/20 s）、无 panic、连切 12 张背景无异常、`BG 5` 复位后仍为 `BG 5 184`。
+> **存档是全新的**（整片擦除），宠物从蛋开始。
+> ⚠️ `pt-shot digimon` 在本项目不可用：固件没有 `SHOT`/`STRIP` 实现（grep 全空），HANDOFF 旧说法过时。
+> 详见 `PROGRESS.md` round 130 的「刷机与真机验收」。
+
+> **当前产物：`2.1.6`，固件 `0x117FF0` = 1,146,864 B，SHA256 `033B64B8…`**（只差那条 SHOT 日志前的构建，见 PROGRESS）。
+> 交付名 **`digimon-passport2.1.6.bin`**（`build/` 与 `dist/` 各一份）。app 分区 2 MB 还剩 **950,288 B（45 %）**。
+> round 130（本轮）= **RETAIL 主题十二张背景可选**（用户要求：原海景 + `reserch\img` 的 11 张 96×96，凑 12 张；
+> 只在 RETAIL 下可选）。数据在新头 `main/dg_backdrops.h`：12 槽 ×（35,136 B 索引 + 512 B 色板）= 427,776 B 常量 flash。
+> 槽 0 = 原海景，**逐像素等于旧 `dg_backdrop.h`**，截图 SHA256 与出货版相同。
+> 菜单：`APPEAR` 二级 **2 行 → 3 行**（`STYLE` / `SHELL` / `BACKDROP`）；CLASSIC 下该行显灰 `RETAIL ONLY` 且 B 键无动作。
+> 控制台 `BG`（报告）/ `BG n`（0–11，越界 `BGBAD`）；NVS 键 `bg`。⚠️ `STYLE` 不带参数 = 设为 CLASSIC，没有查询语义。
+> 验证：`dg_sim.mjs --scenario=bg` + `_tmp/verify_bg12.py` → **12/12 槽点阵区逐像素 0 差异**；
+> `STYLE 0` 对照确认无背景图。总览 `docs/retail-backdrop-12-slots.png`。
+> ⚠️ `version.txt` 不是 ninja 依赖：改完必须 `idf.py reconfigure` 再 build，否则出现"文件名 2.1.6、镜像自称 2.1.5"的假货（本轮踩过，已删）。
+> 详见 `PROGRESS.md` round 130。
+
+> **上一版：`2.1.5`，固件 `0xB8100` = 753,920 B，SHA256 `F946EA97…`；已刷 COM5（app-only，存档/ROM 保留），真机复测 `ratio 1.00000`。**
+> 发布件仍在 `dist/digimon-passport2.1.5.bin`？— 本轮被 2.1.6 取代，2.1.5 的 bin 只剩 GitHub Release 上的那份。
+> **git 工作区停在 `dc0d3f4`（发布登记）；公开仓 `Fakonov/aip-dgm` 已 push `main` @ `9c8a7a7` + tag `v2.1.5`，GitHub Release `v2.1.5` 已发布（id `451467506`，四资产齐全）。**
+> **FoloToy 社区：project 1969 已提交 revision `6168`，`status=pending` 待审核，线上仍显示 2.1.2。**
 > round 128（本轮）= **游戏时钟偏快修复**（社区反馈「按 B 键那个时间越来越快」）。
 > 真机 2.1.4 实测：600 s 墙钟走 602 s 游戏时钟，**ratio 1.00331 = 每天快 4.8 分钟**，社区版 2.1.0/2.1.2 同样偏快。
 > 根因是 `dg_task()` 每帧 `while (ticks < tick_target) dg_step();` 的**超推无补偿**（+2.85 tick/帧）
@@ -158,6 +180,26 @@
 > 下面表格里 round 125 那批（脏矩形 / 免字节交换 / 唤醒源）代码未回退、仍然有效；
 > 2.1.3 的指纹（753,552 B / `0xB7F90` / `029572AE…`）留档在 `PROGRESS.md` round 125。
 
+> **round 129（2026-11-29，未改行为、未刷机）：RETAIL 背景图可换性验证 + 迁移后构建链路修复。**
+> 问的是「RETAIL 点阵后面那张背景图能不能换」。答：**编译期能换，设备上没有换图入口**。
+> 那张图就是 `main/dg_backdrop.h` —— 192×183 I8，35,136 B 索引 + 256 项色板（实用 206 色），
+> `dgp_fill()` 全屏解码、`dgp_cell()` 每格从图里取像素再把网格线压暗 1/16。
+> **新工具 `tools/gen_backdrop_i8.py`**：同源图 + 同参数重生成与树里的头**逐像素 0 差异**；
+> `--film` 可调膜色/强度，`--apply` 才写 `main/`，默认 dry run 到 `_tmp/`。
+> 旧的 `tools/gen_backdrop.py` 还输出 RGB565 70,272 B，跑一次就把 I8 结构改坏，头注释已标 OBSOLETE。
+> 实测跑通一版（去膜、121 色、median-cut）→ 编译 753,904 B → 带 ROM 仿真：天空变蓝、沙滩变黄，
+> 点阵/图标/石墙逐像素不变。**已还原原图**：app 753,920 B、full 3,211,264 B，
+> **注意 `dist/digimon-passport2.1.5.bin` 是重建件**（同大小，SHA256 `CE7BD98A…`，
+> 与发布件 `F946EA97…` 只差编译时间戳里的 time/date；要发布原件从 GitHub Release 重下）。
+> 修的两个迁移坑：`build_local.ps1` 硬编码 C 盘根（改 `$PSScriptRoot` + 补 `ESP_ROM_ELF_DIR` 探测）、
+> `firmware/digimon-passport/build/` 缓存旧项目路径（删 241 MB 重建）。
+> 细节见 `PROGRESS.md` round 129。
+> **追加（同日）：96×96 RGBA 的 PNG 也能当背景**，`--fit cover` 等比 2.0× 到 192×192 再居中裁 9 行 = 192×183，零变形。
+> 但必须 `--bg 93A06B` 填透明区（否则黑块）、`--film` 加膜（否则点阵糊）、颜色数 275–1147 要走 median-cut。
+> 六宫格实测见 `docs/retail-backdrop-96px-test.png`：`sprite_216`（电路板，81 色）+ 30% 膜最稳；
+> 城市/岛屿这类深色高饱和图与橄榄墨点阵打架。**预览工具 `tools/preview_backdrop_on_glass.py`**：
+> 不编译不刷机，把候选背景合成到真实截图（自洽性 76,800 像素 0 差异），`--old-hdr` 要给截图当时那个头。
+
 > **round 125 记录（历史）**：R3 第一批已改完、已刷 COM5、用户初验通过；版本号定为 `2.1.3`；用户拿真机玩一天再定是否收口。
 > 详细记录见 `PROGRESS.md` round 125，审计见 `docs/AUDIT-R3.md`。
 
@@ -166,7 +208,7 @@
 | 固件（2.1.5 当前指纹，round 128） | `build/FoloToy-AI-Passport.bin` = **753,920 B**（`0xB8100`），SHA256 `F946EA97…`（上一版 2.1.4 是 753,568 B / `0xB7FA0` / `A86F6047…`，差 +352 B = 新的 `osc1_frame_budget()` 与三处 carry + 注释） |
 | 版本号 | `version.txt` = **2.1.5** |
 | 归档 | `docs/backup/digimon-app-2.1.3-2026-11-14.bin`（被 .gitignore 忽略，别删） |
-| 设备里跑的 | **2.1.4**（`0xB7FA0` / `A86F6047…`，2026-11-17 20:0x `--AppOnly` 刷入）；restart 后菜单右下角显示 `2.1.4` |
+| 设备里跑的 | **2.1.5**（`0xB8100` / `F946EA97…`，2026-11-19 22:2x `--AppOnly` 刷入）；restart 后菜单右下角显示 `2.1.5` |
 | round 128 改了什么 | `main/digimon_app.c`：新增 `osc1_frame_budget()`（按 `esp_timer_get_time()` 墙钟差算每帧 tick 预算，上限 4 帧 = 80 ms），三个静态量 `s_frame_us` / `s_frame_rem`（1/1000 tick 余数）/ `s_frame_over`（上一帧超推，下帧先扣）；首帧块与主循环都改成 `dg_osc1_ticks() + osc1_frame_budget()` 并在循环后回写 `s_frame_over`；`rom_skip_minutes()` 收尾清零这三个量；`version.txt` 2.1.4 → `2.1.5` |
 | round 127 改了什么 | SKIP TIME 档位表 7 档 → **9 档**：删 `24*60`、加 `4*60 / 6*60 / 8*60`（`main/digimon_app.c` 的 `SKIP_MINUTES[]` / `SKIP_TEXT[]`，`SKIP_COUNT` 自动跟随）；`SKIP_TEXT` 的 `/nS` 后缀按 75 s/游戏小时重算（4H=300S、6H=450S、8H=600S、12H=900S）；`rom_skip_minutes()` 注释里的 24 h 换成 12 h、uint32 溢出阈值量级 ~12.4 h → ~24.8 h；`version.txt` 2.1.3 → `2.1.4` |
 | 改了什么 | ① `render_lcd` 脏矩形（只重画变化格 + 只失效脏矩形）② 图标带按槽重贴 ③ flush 免软件字节交换（`RGB565_SWAPPED` 直出）④ LVGL tick 5→20 ms、按键轮询 5→20 ms ⑤ `dg_backdrop.h` 的 include guard 改名 |
@@ -176,6 +218,8 @@
 | 真机实测（round 127，2.1.4） | 2026-11-17 20:0x 刷 COM5，`--AppOnly` 写 `0x10000`：**`Wrote 753568 bytes` + `Hash of data verified`**；串口 16 s 窗口无 panic/Guru/watchdog，`alive frame` 1250→1750（5 s 一档 = **50 fps**）；`STATE slot=5 age=502618 win=15 bouts=15` → **存档完好**；串口 `SKIP 5` 真跑：`skip done: SKIP 5M at 3031040 steps, stage 1197/7255, age 502968 s`，随后 `saved DigimonV1ES (1304 B)` **跳完即落盘** —— 证明新的 9 档数组没破坏跳过路径 |
 | 真机实测（round 128 时钟，2.1.4） | `tools/audit/r3/serial_state.py --port COM5 --interval 600`（DTR=True 不复位，读 `STATE age=`）：`wall 600.0 s, game clock 602 s, ratio 1.00331 (+285.7 s/day)` —— **每天快 4.8 分钟**，与主机探针 `src/tick_drift6.c` 预测的 1.0033 完全吻合 |
 | 真机实测（round 128 复测，2.1.5） | 2026-11-19 22:2x 刷 COM5（app-only）：**`Wrote 753920 bytes` + `Hash of data verified`**；14 s 窗口 `alive frame` 250→750（50 fps）、无 panic，`STATE slot=5 age=743203` **存档保留**；同脚本 600 s 复测 **`game clock 600 s, ratio 1.00000 (+0.0 s/day)`**，`stage 86:41 → 86:51` 同步走 10 分钟 → **缺陷关闭** |
+| GitHub 发布（round 128，2.1.5） | 公开仓 `Fakonov/aip-dgm`：`main` @ **`9c8a7a7`** + annotated tag **`v2.1.5`**（`aa37269…`）；Release [v2.1.5](https://github.com/Fakonov/aip-dgm/releases/tag/v2.1.5) id **`451467506`**，`draft=false`，正文中文无乱码；四资产 `state=uploaded` 且尺寸逐一核对：`FoloToy-AI-Passport-full.bin` **3,211,264** / `FoloToy-AI-Passport.bin` **753,920** / `digimon_studio.html` **125,967**（`data:image`=0）/ `source-and-tools.zip` **754,036** |
+| FoloToy 社区提交（2.1.5） | project **1969** → revision **`6168`**，`status=pending`（`projectStatus=published`，线上仍 2.1.2）。上传件按用户要求改名 **`digimon-passport-2.1.5.bin`**（3,211,264 B / 3 段 / SHA256 `a1e22136…d29a0`）；封面本地合成 1152×1536（SHA256 `73a441d9…b943`，旧封面 401 取不到）；简介沿用原文，使用方法 365 字、更新日志 184 字分字段提交；分类被服务端 AI 判为 **`developer`**（原 games，按规则不回改）；一次性授权 `scope=update_once` 已用尽 |
 | **没过的门禁** | 无。~~「仿真截图跑不了，node 已不存在」~~ 这条是误判（`node` 一直在，绝对路径见本文「仿真」一节的 :784）；2026-11-17 round 127 用 `dg_sim_skip.mjs` / `dg_sim_skip_rungs.mjs` 把 SKIP 9 档逐档截了图，全绿 |
 | 待办（一天观察后） | ① 有异常就按症状回滚（脏矩形 / 字节交换是独立两块）② 要标签对上就重刷 2.1.3（3 s）③ 下一批：音频静音挂起 → PM + 自动浅睡 → 背光 `AUTO DIM` + 面板 SLPIN → 熄屏补存档 |
 | 待办（round 127 剩余） | 只剩**人眼按键确认**：二级里 B 键循环顺序 OFF→5M→30M→1H→2H→4H→6H→8H→12H→OFF（仿真 9 档逐档截图已全绿，见「没过的门禁」行）。墙钟口径（75 s/游戏小时）：4H≈5 min、6H≈7.5 min、8H≈10 min、12H≈15 min |
@@ -199,7 +243,7 @@
 | **离线对战（G2）** | round 92 新增，**不接电脑也不接第二台机器**：菜单第 8 行 `BATTLE` → 二级面板选 8 张卡之一 → 固件自己按键走进对战界面，卡片应答 ROM 的两帧。卡存 NVS（`digicard` / `c0..c7`），控制台 `CARDW/CARDL/CARDDEL/CARDGO/CARDST/CARDOFF`。主机 `src/card_test.c` PASS；**真机 COM5 两条路径都 PASS**（控制台 `bouts 1→2`、面板按 B `bouts 2→3`）。`0xDA3A0` 已刷 COM5，COM4 还是 v6 |
 | 屏幕 | **横屏 320×240**：`bsp_pins.h` 的 `BSP_LCD_ROTATED_90=1`，BSP 把 LVGL 逻辑尺寸设 320×240、`swap_xy+mirror_x`，旋转走 MADCTL（不花 CPU） |
 | 版式 | **按真机玻璃实测**（`ref/vpet_v1v2v3/屏幕版式说明.md`）：一块玻璃三条带，全部 32 列宽；上/下带各 4 格，中间 32×16 点阵，带与点阵间留 2.4/2.5 格空白；整块 32 : 28.7 |
-| 尺寸 | pitch **7**（整数倍）→ 玻璃 224×203，居中于 (48,18)；点阵 224×112；图标槽 56×28（8 列/枚，ink 占槽宽 60%） |
+| 尺寸 | pitch **6** → 玻璃 **192×183**（`DG_GLASS_W = 32×6`，`DG_GLASS_H = 28+15+96+16+28`），居中于 (64,22)；点阵 192×96 / 格 6 px；图标槽 48×28（精灵烘在 56×28，`blit_slot()` 最近邻降采样）。<br>*2026-11-29 更正*：本行原先写「pitch 7 → 224×203」，那是 round 89 之前的口径，代码自 round 89 起为了给 ESP-NOW 腾 20 KB 就是 pitch 6；`AUDIT-R3.md` §7.1 与 §8 表已列过这条文档错误。RETAIL 背景图也按 192×183 生成，行程式若改 pitch 必须重出图（`dgp_cell()` 按 `y*w + c*pitch` 索引） |
 | 调色 | 玻璃三色：底 `#93A06B`、格间 `#A2AF7B`、点亮 `#1B2417`；`DG_LCD_TONE` 0/1/2 可切（`docs/icons/lcd_tone_compare.png`） |
 | 图标 | 8 个槽位贴图（56×28，背景烤成玻璃色）**直接 blit 进玻璃画布**，不再是独立 LVGL 控件；灭=橄榄描边，亮=深色底板+白色原图 |
 | 外壳配色 | 菜单 `SHELL` 行循环 **8 种**（BROWN/GREY/RED/GREEN/BLUE/YELLOW/WHITE/**DARKGREY 默认**），存 NVS；只换外壳/HUD 墨色，玻璃三种色调不动 |
@@ -208,7 +252,7 @@
 | 段映射 | mode 2..8 → 状态/病毒/药/对战/便便/灯泡/创可贴；`(0,0)` = 呼叫，孵化后常亮 |
 | 菜单 | **游戏里按住 OK 满 3 s 当场弹出**（不用等松手），半透明面板 300×200（`LV_OPA_90` + 阴影），黄底光标，**一级 5 行**：**TIME** / **ROM** / **BATTLE** / **APPEAR** / **POWER**（行高 24 / 间距 30 / 起点 36；没有 EXIT，C 直接关；SAVE OUT/IN 已挪到 PC 端）。**TIME / APPEAR / POWER 打开同一个二级面板**（最多 3 行 × 2 列）：`A` 移动、`B` 改值、`C` 返回一级 |
 | 菜单二级 · TIME | `SKIP TIME`（**9 档**：OFF/5M/30M/1H/2H/4H/6H/8H/12H，**仍是一级面板关闭那一刻生效**；round 127 删 24H、补 4/6/8H）+ `PLAY TIME`（`1H13M`，**B 两次清零**，第一下只显示 `RESET? B`，移动光标即取消） |
-| 菜单二级 · APPEAR | `STYLE`（A CLASSIC ⇄ C RETAIL）+ `SHELL`（8 色循环） |
+| 菜单二级 · APPEAR | `STYLE`（A CLASSIC ⇄ C RETAIL）+ `SHELL`（8 色循环）+ **`BACKDROP`（12 张，仅 RETAIL 可用；CLASSIC 下显灰 `RETAIL ONLY`、B 键无动作）** |
 | 菜单二级 · POWER | `BRIGHT`（20–100 %）+ `VOLUME`（0–100 %）+ `AUTO OFF`（NEVER/15S/30S/1M/2M/5M） |
 | SKIP 执行 | 档位 **OFF/5M/30M/1H/2H/4H/6H/8H/12H**（9 档，档位文字后缀 `/nS` 是按 75 s/游戏小时估的墙钟耗时：5M=9S、30M=38S、1H=75S、2H=150S、4H=300S、6H=450S、8H=600S、12H=900S）。24H 已按用户要求删除（真跑约 30 分钟墙钟，而且跳过期间宠物会饿到濒死，见坑 41）。选好**关一级菜单那一刻生效**（一次性，用完自动复位 OFF）。实现是**真跑游戏时间**（见坑 19），玻璃上弹 `SKIP 2H  45% / C=STOP` 卡片，C 可中途取消 |
 | PLAY TIME 存档 | 原名 AGE：养育总时间（从孵化算起，含跳过的时间），`1H13M` 格式，跟着 ROM 槽存 NVS `a0..a7` |
@@ -1215,6 +1259,10 @@ POWER 二级面板，而脚本还按「A ×4 直接到 AUTO OFF」走，结果�
 
 ## 待办（按优先级）
 
+- （2026-11-19 23:0x round 128 尾巴）**等 FoloToy 社区审核 revision `6168`**（project 1969）。
+  驳回时看 `projects` 返回的 `reviewNote`；分类被服务端 AI 判成 `developer`（原 `games`），
+  若审核期间改回 `games` 属正常，不要手动回改。一次性授权 `scope=update_once` 已用尽，
+  再次提交要重新找用户要码。
 - ~~（2026-11-19 round 128，最高优先）刷 2.1.5 复测时钟~~ **已完成 22:23**：`Wrote 753920` +
   `Hash of data verified`，存档保留，同脚本 600 s 复测 **ratio 1.00000 (+0.0 s/day)**，缺陷关闭。
   剩下只差**人眼看一眼菜单右下角版本号是不是 `2.1.5`**（固件只在菜单画 `esp_app_desc.version`，

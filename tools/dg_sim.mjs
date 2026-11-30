@@ -306,6 +306,55 @@ async function scAll() {
   await scGroups();
 }
 
+/* Round 130: twelve RETAIL backdrops, selected from APPEAR -> BACKDROP.
+ * The console command walks all twelve without 24 key presses (each B press
+ * costs 0.4 s of emulated time); the menu path is exercised once at the end. */
+const BG_NAMES = ['SEA', '177', '179', '181', '183', '184', '186', '187', '196', '197', '216', '217'];
+async function scBg() {
+  runUntil(3);
+  await passClockScreen();
+  uartSend('STYLE 1\n');
+  runUntil(now() + 1.2);
+  for (let i = 0; i < BG_NAMES.length; i++) {
+    /* No ack check: application logs go to USB-Serial-JTAG, which the wasm
+     * board does not bridge, so only ROM/bootloader lines reach `seen` here.
+     * The screenshots are asserted pixel-wise by _tmp/verify_bg12.py instead. */
+    uartSend(`BG ${i}\n`);
+    runUntil(now() + 0.6);
+    await shot(`bg_${String(i).padStart(2, '0')}_${BG_NAMES[i]}`);
+  }
+  /* menu path: APPEAR is the 4th of five rows, BACKDROP the 3rd of three */
+  uartSend('BG 0\n');
+  runUntil(now() + 0.6);
+  await hold('OK', 3.4);
+  for (let i = 0; i < 3; i++) await press('UP', 0.3, 0.3);
+  await press('DOWN', 0.4, 0.6);          /* enter APPEAR */
+  await shot('bg_menu_appear');
+  await press('UP', 0.3, 0.3);            /* STYLE -> SHELL */
+  await press('UP', 0.3, 0.3);            /* SHELL -> BACKDROP */
+  await shot('bg_menu_row');
+  await press('DOWN', 0.4, 0.6);          /* B: next backdrop */
+  await shot('bg_menu_after_b');
+  await press('OK', 0.4, 0.6);            /* C back */
+  await press('OK', 0.4, 0.6);            /* C close */
+  await shot('bg_after_menu');
+  uartSend('STYLE 0\n');
+  runUntil(now() + 0.8);
+  await shot('bg_classic_ignores');
+  /* CLASSIC: the row must read RETAIL ONLY and B must do nothing.
+   * The first-level cursor is remembered across open/close and the block above
+   * left it on APPEAR, so no walking is needed here -- just enter it. */
+  await hold('OK', 3.4);
+  await press('DOWN', 0.4, 0.6);
+  await press('UP', 0.3, 0.3);
+  await press('UP', 0.3, 0.3);
+  await shot('bg_classic_menu');
+  await press('DOWN', 0.4, 0.6);
+  await shot('bg_classic_after_b');
+  await press('OK', 0.4, 0.6);
+  await press('OK', 0.4, 0.6);
+}
+
 /* Style C is the only place the brick tile shows, and it is not the default, so
  * every check of the wall needs this hop through the console command. */
 async function scRetail() {
@@ -380,7 +429,7 @@ async function scKeyProbe() {
   await shot('keyprobe_end');
 }
 
-const scenarios = { boot: scBoot, menu: scMenu, groups: scGroups, clock: scClock, ac20: scAc20, rom: scRom, retail: scRetail, rapid: scRapid, keyprobe: scKeyProbe, all: scAll };
+const scenarios = { boot: scBoot, menu: scMenu, groups: scGroups, clock: scClock, ac20: scAc20, rom: scRom, retail: scRetail, bg: scBg, rapid: scRapid, keyprobe: scKeyProbe, all: scAll };
 const fn = scenarios[scenario];
 if (!fn) {
   console.error(`unknown scenario "${scenario}" (have: ${Object.keys(scenarios).join(', ')})`);
