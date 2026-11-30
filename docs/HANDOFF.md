@@ -145,7 +145,19 @@
 
 ---
 
-## 现在在哪儿（2026-11-30 21:2x，round 130，2.1.6 **已整片擦除后刷入 COM5**，带 V1–V4 四个 ROM）
+## 现在在哪儿（2026-11-30 22:3x，round 130，2.1.6 已刷 COM5 并发布；**仓库已改名**）
+
+> **仓库改名（2026-11-30）**：`Fakonov/aip-dgm` → **`Fakonov/digimon-emulator-for-aipassport`**
+> （GitHub API `PATCH /repos/:owner/:repo`，旧 URL 永久重定向）。公开树 `origin` 已改；
+> 本地工作区无 remote。桌面上的本地目录仍叫 `aip-dgm\release\…`，别和仓库名混。
+>
+> **2.1.6 已发布**：公开树 `main` @ **`f6eaca0`** + annotated tag **`v2.1.6`**；
+> Release [v2.1.6](https://github.com/Fakonov/digimon-emulator-for-aipassport/releases/tag/v2.1.6)
+> id **`463481514`**，四资产 `uploaded` 且尺寸逐一核对：
+> full **3,211,264** / app **1,146,864** / html **125,967** / source-and-tools.zip **880,786**。
+> 本地仓库四个提交：`6b9dfdb` → `9e8ec30` → `7e54e09`（2.1.6 功能）→ `19cf785`。
+> 本地完整包 `release\aip-dgm-v2.1.6`（29 文件 9.9 MB）；`check_release.py` 两个包全过 `exit=0`。
+> **FoloToy 社区没动**：仍是 2.1.5 的 revision `6168` pending，线上 2.1.2。
 
 > **设备现状**：`erase_flash`（4.6 s）→ 刷整片 `0x0` 3,211,264 B（`Hash of data verified`）；
 > app 读回校验 **version `2.1.6`**、`0x117FF0`。ROM 槽 0–3 = **V1 `08ffac1b` / V2 `19a9e54e` / V3 `3000cf30` / V4 `27df4fd6`**（`ROMCUR 0 V1`），
@@ -168,8 +180,8 @@
 > 详见 `PROGRESS.md` round 130。
 
 > **上一版：`2.1.5`，固件 `0xB8100` = 753,920 B，SHA256 `F946EA97…`；已刷 COM5（app-only，存档/ROM 保留），真机复测 `ratio 1.00000`。**
-> 发布件仍在 `dist/digimon-passport2.1.5.bin`？— 本轮被 2.1.6 取代，2.1.5 的 bin 只剩 GitHub Release 上的那份。
-> **git 工作区停在 `dc0d3f4`（发布登记）；公开仓 `Fakonov/aip-dgm` 已 push `main` @ `9c8a7a7` + tag `v2.1.5`，GitHub Release `v2.1.5` 已发布（id `451467506`，四资产齐全）。**
+> 2.1.5 的 bin 已被 2.1.6 取代，只剩 GitHub Release 上那份。
+> **git 工作区（本地）`feature/cardputer-adv` @ `19cf785`;公开仓 push 记录见上：v2.1.5 是 `9c8a7a7` + tag `v2.1.5`（Release `451467506`），v2.1.6 是 `f6eaca0` + tag `v2.1.6`（Release `463481514`）。**
 > **FoloToy 社区：project 1969 已提交 revision `6168`，`status=pending` 待审核，线上仍显示 2.1.2。**
 > round 128（本轮）= **游戏时钟偏快修复**（社区反馈「按 B 键那个时间越来越快」）。
 > 真机 2.1.4 实测：600 s 墙钟走 602 s 游戏时钟，**ratio 1.00331 = 每天快 4.8 分钟**，社区版 2.1.0/2.1.2 同样偏快。
