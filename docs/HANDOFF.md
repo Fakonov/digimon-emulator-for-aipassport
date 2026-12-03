@@ -157,7 +157,10 @@
 > full **3,211,264** / app **1,146,864** / html **125,967** / source-and-tools.zip **880,786**。
 > 本地仓库四个提交：`6b9dfdb` → `9e8ec30` → `7e54e09`（2.1.6 功能）→ `19cf785`。
 > 本地完整包 `release\aip-dgm-v2.1.6`（29 文件 9.9 MB）；`check_release.py` 两个包全过 `exit=0`。
-> **FoloToy 社区没动**：仍是 2.1.5 的 revision `6168` pending，线上 2.1.2。
+> **FoloToy 社区已提交 2.1.6**：revision **`7279`**，`status=pending`（待审核）；
+> `publishedRevision` 仍是 **`6168`**，也就是玩家现在下到的还是 2.1.5。
+> 封面 `docs/cover/v2.1.6-backdrops.png`（由 `tools/make_cover_backdrops.py` 从 12 张背景总图切格重排）；
+> 源码字段已指向新仓库名。审核通过前不要把它写成"已公开"。
 
 > **设备现状**：`erase_flash`（4.6 s）→ 刷整片 `0x0` 3,211,264 B（`Hash of data verified`）；
 > app 读回校验 **version `2.1.6`**、`0x117FF0`。ROM 槽 0–3 = **V1 `08ffac1b` / V2 `19a9e54e` / V3 `3000cf30` / V4 `27df4fd6`**（`ROMCUR 0 V1`），
@@ -1268,6 +1271,25 @@ POWER 二级面板，而脚本还按「A ×4 直接到 AUTO OFF」走，结果�
     **另外**：玩家按 B 看到的时钟是 page-0 的 `0x01A..0x01F`（秒低/高、分低/高、小时、AM-PM），
     `0x046..0x04B` 是 stage 进化计时，别再拿它当时钟。复测用 `tools/audit/r3/serial_state.py`
     （不复位读 `STATE age=`，两次采样算 ratio）。
+
+55. **网页推 1324 B 备份会吃掉 `SAVEBEGIN` 首行 → `IMPORTTIMEOUT` 且设备一声不吭**
+    （2026-12-03，社区反馈「导出备份再导入失败」）。
+    `tools/digimon_studio.html` 的 `sendRaw` 只是 `await writer.write(...)`，**没有任何流控**，
+    42 行 hex ≈ 2730 B 一口气推进串口；设备侧 `con_getc()` 是 `fgetc(stdin)`，
+    USB-Serial-JTAG VFS 的 `usb_serial_jtag_read_char()` 直读 **64 B 硬件 FIFO，没有软件 ring buffer**。
+    首行被顶掉 → `save_import` 认不到 `SAVEBEGIN`（`:1502` 只置 `started`）→ `SAVEEND` 时
+    `!started` 直接 `break` → 掉到末尾打 `IMPORTTIMEOUT`，**全程零日志**，网页只弹一句
+    「设备没接受这份存档，文件可能损坏」。
+    **区分三种失败**：`IMPORTBAD` 一定带 `W import: blob rejected (N bytes)`；
+    `IMPORTFAIL` 是 NVS 写失败（现在带 `esp_err_to_name`）；
+    **只有 `IMPORTTIMEOUT` 是静默的**——日志里没 W/E 就说明设备根本没把这批字节认成存档，
+    别再去查 CRC/版本。
+    **修复**：网页逐行 `await sleep(12)`（`SAVEBEGIN` 后另等 30 ms，42 行约 0.5 s，
+    仍远在 30 s deadline 内）；固件侧补了 `SAVEEND with no data` / `timed out (…)` 两条 W、
+    `nvs_open` 失败回 `IMPORTFAIL`、**只在 `ESP_ERR_NVS_NOT_ENOUGH_SPACE` 时才
+    `nvs_erase_key` 重试**（无条件先删会把好存档丢在与空间无关的错误上）、`load_slot` 返回值检查。
+    **别只信模拟器**：sim 的 UART 不模拟 FIFO 溢出，`--blast` 一次性推 2716 B 照样 `IMPORTOK`，
+    真机才会丢。
 
 ## 待办（按优先级）
 

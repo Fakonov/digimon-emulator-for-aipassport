@@ -1250,8 +1250,14 @@ function parseProtocol(line) {
     setTimeout(() => send("STATE"), 300);
     return true;
   }
-  if (/^IMPORT(BAD|FAIL|TIMEOUT)/.test(line)) {
-    toast("设备没接受这份存档：文件可能损坏，或者传一半断线了", true);
+  if ((m = /^IMPORT(BAD|FAIL|TIMEOUT)/.exec(line))) {
+    const why = {
+      BAD: "设备校验没过：ROM 版本对不上，或者传到一半缺了行",
+      FAIL: "设备写 flash 失败：NVS 空间不够或没写进去，存档没动",
+      TIMEOUT: "设备没收到完整的 SAVEBEGIN…SAVEEND，多半是串口把首行顶掉了"
+    }[m[1]];
+    log("✗ 导入被拒（" + m[1] + "）：" + why, "e");
+    toast("设备没接受这份存档：" + why, true);
     if (state.waitingResult) { state.waitingResult(false); state.waitingResult = null; }
     return true;
   }
@@ -1392,8 +1398,16 @@ async function writeSaveBytes(bytes, name) {
     const result = new Promise((res) => (state.waitingResult = res));
     log("→ SAVEBEGIN " + name + " " + bytes.length + " B（" + total + " 行 hex）", "r");
     await sendRaw("SAVEBEGIN " + name + " " + bytes.length + "\n");
+    /* The device drains a 64 B USB-Serial-JTAG RX FIFO with no software ring
+     * buffer behind it, and fgetc() only empties it on each stdio refill.
+     * Pushing 2.7 KB in one burst overruns the FIFO and eats the SAVEBEGIN
+     * line, which the firmware then reports as IMPORTTIMEOUT with no detail.
+     * One line per 12 ms keeps the host under the device's drain rate: 42
+     * lines still finish in about half a second. */
+    await sleep(30);
     for (let i = 0, n = 1; i < bytes.length; i += LINE_BYTES, n++) {
       await sendRaw(toHex(bytes.subarray(i, Math.min(i + LINE_BYTES, bytes.length))) + "\n");
+      await sleep(12);
       if (n % 10 === 0 || n === total) log("  … " + n + "/" + total + " 行", "r");
     }
     log("→ SAVEEND（等设备校验 CRC）", "r");

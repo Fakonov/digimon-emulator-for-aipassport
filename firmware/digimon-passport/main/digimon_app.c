@@ -1480,6 +1480,7 @@ static int save_import(int idx, int wait_ms)
     static char line[128];
     size_t got = 0;
     bool started = false;
+    bool early_end = false;
     int64_t deadline = esp_timer_get_time() + (int64_t)wait_ms * 1000;
 
     if (idx < 0 || idx >= DG_ROM_SLOTS || !s_roms[idx].valid) {
@@ -1503,7 +1504,16 @@ static int save_import(int idx, int wait_ms)
                 started = true;
                 got = 0;
             } else if (strncmp(line, "SAVEEND", 7) == 0) {
-                if (!started || got < sizeof(save_hdr_t)) break;
+                if (!started || got < sizeof(save_hdr_t)) {
+                    /* Nothing usable arrived before SAVEEND: normally the
+                     * SAVEBEGIN line was lost or mangled on the wire.  The
+                     * studio page only shows a generic "not accepted" toast for
+                     * this, so leave a breadcrumb that names the real cause. */
+                    ESP_LOGW(TAG, "import: SAVEEND with no data (started=%d got=%u)",
+                             (int)started, (unsigned)got);
+                    early_end = true;
+                    break;
+                }
                 const save_hdr_t *hdr = (const save_hdr_t *)s_save_buf;
                 const uint8_t *st = s_save_buf + sizeof(save_hdr_t);
                 bool ok = hdr->magic == SAVE_MAGIC &&
@@ -1518,13 +1528,35 @@ static int save_import(int idx, int wait_ms)
                     return 0;
                 }
                 nvs_handle_t h;
-                if (nvs_open("digimon", NVS_READWRITE, &h) != ESP_OK) return 0;
+                esp_err_t e = nvs_open("digimon", NVS_READWRITE, &h);
+                if (e != ESP_OK) {
+                    /* Previously a silent `return 0`, which left the page
+                     * waiting for RESULT_TIMEOUT_MS and told the user nothing. */
+                    ESP_LOGE(TAG, "import: nvs_open failed: %s", esp_err_to_name(e));
+                    con_printf("IMPORTFAIL\n");
+                    fflush(stdout);
+                    return 0;
+                }
                 char key[16];
                 slot_key(idx, key, sizeof key);
-                esp_err_t e = nvs_set_blob(h, key, s_save_buf, got);
+                /* Overwriting a 1324 B blob in one go needs 42 free entries on
+                 * top of the old copy, and a nearly full 24 KB NVS partition
+                 * cannot always find them.  Only drop the old span when that
+                 * is actually what failed: erasing first would throw away a
+                 * good save on an unrelated error. */
+                e = nvs_set_blob(h, key, s_save_buf, got);
+                if (e == ESP_ERR_NVS_NOT_ENOUGH_SPACE || e == ESP_ERR_NVS_NO_FREE_PAGES) {
+                    esp_err_t erased = nvs_erase_key(h, key);
+                    if (erased != ESP_OK && erased != ESP_ERR_NVS_NOT_FOUND) {
+                        ESP_LOGW(TAG, "import: nvs_erase_key(%s) = %s",
+                                 key, esp_err_to_name(erased));
+                    }
+                    e = nvs_set_blob(h, key, s_save_buf, got);
+                }
                 if (e == ESP_OK) e = nvs_commit(h);
                 nvs_close(h);
                 if (e != ESP_OK) {
+                    ESP_LOGW(TAG, "import: nvs write failed: %s", esp_err_to_name(e));
                     con_printf("IMPORTFAIL\n");
                     fflush(stdout);
                     return 0;
@@ -1533,7 +1565,12 @@ static int save_import(int idx, int wait_ms)
                 s_pic_valid = false;
                 s_icon_state = 0xFF;
                 s_icon_stale = true;
-                load_slot(idx);
+                if (!load_slot(idx)) {
+                    /* The blob is in NVS and will be picked up on the next boot
+                     * or ROM switch, but this RAM image is still the freshly
+                     * initialised one.  Say so rather than reporting success. */
+                    ESP_LOGE(TAG, "import: blob stored, but restoring it into RAM failed");
+                }
                 ESP_LOGI(TAG, "import: %s restored from console", rom_name(idx));
                 con_printf("IMPORTOK %s\n", rom_name(idx));
                 fflush(stdout);
@@ -1566,6 +1603,10 @@ static int save_import(int idx, int wait_ms)
         }
         size_t l = strlen(line);
         if (l + 1 < sizeof line) { line[l] = (char)c; line[l + 1] = 0; }
+    }
+    if (!early_end) {
+        ESP_LOGW(TAG, "import: timed out (%ums, started=%d got=%u)",
+                 wait_ms, (int)started, (unsigned)got);
     }
     con_printf("IMPORTTIMEOUT\n");
     fflush(stdout);
